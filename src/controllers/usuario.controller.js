@@ -54,6 +54,11 @@ const listarUsuarios = async (req, res) => {
 };
 
 const obtenerUsuarioPorId = async (req, res) => {
+  const requesterId = req.usuario.id || req.usuario.sub;
+  if (req.usuario.rol !== 'ADMIN' && Number(requesterId) !== Number(req.params.id)) {
+    return res.status(403).json({ mensaje: 'No tienes permiso para consultar este perfil' });
+  }
+
   try {
     const { rows } = await pool.query(
       'SELECT id, nombre, email, rol, activo FROM usuarios WHERE id = $1',
@@ -67,8 +72,18 @@ const obtenerUsuarioPorId = async (req, res) => {
 };
 
 const actualizarUsuario = async (req, res) => {
+  const requesterId = req.usuario.id || req.usuario.sub;
+  const esAdmin = req.usuario.rol === 'ADMIN';
+
+  if (!esAdmin && Number(requesterId) !== Number(req.params.id)) {
+    return res.status(403).json({ mensaje: 'No tienes permiso para modificar otro usuario' });
+  }
+
   try {
     const { nombre, email, rol, activo } = req.body;
+    const rolPermitido = esAdmin ? (rol ?? null) : null;
+    const activoPermitido = esAdmin ? (activo ?? null) : null;
+
     const { rows } = await pool.query(
       `UPDATE usuarios
        SET nombre = COALESCE($1, nombre),
@@ -77,11 +92,12 @@ const actualizarUsuario = async (req, res) => {
            activo = COALESCE($4, activo)
        WHERE id = $5
        RETURNING id, nombre, email, rol, activo`,
-      [nombre, email?.trim().toLowerCase(), rol, activo, req.params.id]
+      [nombre ?? null, email?.trim().toLowerCase() ?? null, rolPermitido, activoPermitido, req.params.id]
     );
     if (rows.length === 0) return res.status(404).json({ mensaje: 'Usuario no encontrado' });
     res.json(rows[0]);
-  } catch {
+  } catch (error) {
+    if (error.code === '23505') return res.status(409).json({ mensaje: 'El correo ya está en uso' });
     res.status(500).json({ mensaje: 'Error al actualizar usuario' });
   }
 };

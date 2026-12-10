@@ -4,6 +4,7 @@ const formatearPedido = (p, productos = []) => ({
   id: p.id,
   numeroPedido: p.numero_pedido,
   fecha: p.fecha,
+  usuarioId: p.usuario_id,
   usuarioEmail: p.usuario_email,
   cliente: {
     nombre: p.cliente_nombre,
@@ -15,6 +16,7 @@ const formatearPedido = (p, productos = []) => ({
   direccion: p.direccion,
   metodoPago: p.metodo_pago,
   estadoPago: p.estado_pago,
+  codigoSeguimiento: p.codigo_seguimiento || '',
   subtotal: p.subtotal,
   costoDespacho: p.costo_despacho,
   total: p.total,
@@ -48,7 +50,7 @@ const crearPedido = async (req, res) => {
 
       const cantidad = Number(item.cantidad) || 1;
       if (prod.stock < cantidad) {
-        throw { status: 409, message: `Stock insuficiente para ${prod.nombre}` };
+        throw { status: 409, message: `Stock insuficiente para ${prod.nombre} (disponible: ${prod.stock})` };
       }
 
       const precioFinal = prod.en_oferta
@@ -121,11 +123,11 @@ const crearPedido = async (req, res) => {
 const listarPedidos = async (req, res) => {
   try {
     const usuarioId = req.usuario.id || req.usuario.sub;
-    const query =
-      req.usuario.rol === 'ADMIN'
-        ? 'SELECT * FROM pedidos ORDER BY fecha DESC'
-        : 'SELECT * FROM pedidos WHERE usuario_id = $1 ORDER BY fecha DESC';
-    const params = req.usuario.rol === 'ADMIN' ? [] : [usuarioId];
+    const esStaff = ['ADMIN', 'VENDEDOR'].includes(req.usuario.rol);
+    const query = esStaff
+      ? 'SELECT * FROM pedidos ORDER BY fecha DESC'
+      : 'SELECT * FROM pedidos WHERE usuario_id = $1 ORDER BY fecha DESC';
+    const params = esStaff ? [] : [usuarioId];
 
     const { rows: pedidos } = await pool.query(query, params);
     const resultado = [];
@@ -144,23 +146,60 @@ const listarPedidos = async (req, res) => {
   }
 };
 
+const obtenerPedidoPorNumero = async (req, res) => {
+  const { numeroPedido } = req.params;
+  try {
+    const { rows } = await pool.query(
+      'SELECT * FROM pedidos WHERE numero_pedido = $1 OR id::text = $1',
+      [numeroPedido]
+    );
+    if (rows.length === 0) {
+      return res.status(404).json({ mensaje: 'Pedido no encontrado' });
+    }
+
+    const pedido = rows[0];
+    const usuarioId = req.usuario.id || req.usuario.sub;
+    const esStaff = ['ADMIN', 'VENDEDOR'].includes(req.usuario.rol);
+
+    if (!esStaff && Number(pedido.usuario_id) !== Number(usuarioId)) {
+      return res.status(403).json({ mensaje: 'No tienes permiso para consultar este pedido' });
+    }
+
+    const { rows: prods } = await pool.query(
+      'SELECT producto_id AS "productoId", nombre, precio, cantidad, subtotal FROM detalles_pedido WHERE pedido_id = $1',
+      [pedido.id]
+    );
+
+    res.json(formatearPedido(pedido, prods));
+  } catch {
+    res.status(500).json({ mensaje: 'Error al consultar el pedido' });
+  }
+};
+
 const actualizarPedido = async (req, res) => {
   const { numeroPedido } = req.params;
-  const { estado, estadoPago } = req.body;
+  const { estado, estadoPago, codigoSeguimiento } = req.body;
   try {
     const { rows } = await pool.query(
       `UPDATE pedidos
        SET estado = COALESCE($1, estado),
-           estado_pago = COALESCE($2, estado_pago)
-       WHERE numero_pedido = $3 OR id::text = $3
+           estado_pago = COALESCE($2, estado_pago),
+           codigo_seguimiento = COALESCE($3, codigo_seguimiento)
+       WHERE numero_pedido = $4 OR id::text = $4
        RETURNING *`,
-      [estado, estadoPago, numeroPedido]
+      [estado ?? null, estadoPago ?? null, codigoSeguimiento ?? null, numeroPedido]
     );
     if (rows.length === 0) return res.status(404).json({ mensaje: 'Pedido no encontrado' });
-    res.json(formatearPedido(rows[0]));
+
+    const { rows: prods } = await pool.query(
+      'SELECT producto_id AS "productoId", nombre, precio, cantidad, subtotal FROM detalles_pedido WHERE pedido_id = $1',
+      [rows[0].id]
+    );
+
+    res.json(formatearPedido(rows[0], prods));
   } catch {
     res.status(500).json({ mensaje: 'Error al actualizar pedido' });
   }
 };
 
-module.exports = { crearPedido, listarPedidos, actualizarPedido };
+module.exports = { crearPedido, listarPedidos, obtenerPedidoPorNumero, actualizarPedido };
