@@ -66,8 +66,8 @@ router.get('/productos', ctrl.obtenerInstrumentos);
 router.get('/productos/:id', ctrl.obtenerInstrumentoPorId);
 router.post('/productos', verificarToken, verificarRol('ADMIN'), ctrl.crearInstrumento);
 router.put('/productos/:id', verificarToken, verificarRol('ADMIN'), ctrl.actualizarInstrumento);
+router.patch('/productos/:id/stock', verificarToken, verificarRol('ADMIN', 'VENDEDOR'), ctrl.actualizarStockInstrumento);
 router.delete('/productos/:id', verificarToken, verificarRol('ADMIN'), ctrl.eliminarInstrumento);
-
 router.get('/instrumentosdb', ctrl.obtenerInstrumentos);
 router.post('/instrumentosdb', ctrl.crearInstrumento);
 
