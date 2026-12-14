@@ -11,6 +11,7 @@ API RESTful de la plataforma e-commerce de instrumentos musicales **Sonido Vivo*
 
 - **Repositorio Backend:** https://github.com/Thian-Pereira/Backend-SonidoVivo.git
 - **Repositorio Frontend:** https://github.com/Constanza05-ctrl/PS-Sonido-Vivo.git
+- **Link del ERS y Presentacion en Drive:** https://drive.google.com/drive/folders/11jS3KioUB370NT0ry-jAnYuCMbMwZF3U
 
 ---
 
