@@ -19,6 +19,16 @@ const verificarToken = require('../middleware/auth.middleware');
  * /api/pagos/confirmar:
  *   post:
  *     summary: Verificar estado del pago en Mercado Pago y marcar pedido como pagado
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               numeroPedido:
+ *                 type: string
+ *                 example: "PED-0001"
  *     tags: [Pagos]
  *     security: [{ bearerAuth: [] }]
  *     responses:

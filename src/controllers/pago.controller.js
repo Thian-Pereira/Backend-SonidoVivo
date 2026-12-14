@@ -226,7 +226,7 @@ const crearPreferenciaMercadoPago = async (req, res) => {
 };
 
 const confirmarPagoMercadoPago = async (req, res) => {
-  const { numeroPedido, paymentId, status } = req.body;
+  const { numeroPedido, paymentId, status } = req.body || {};
 
   if (!numeroPedido) {
     return res.status(400).json({ mensaje: 'Falta el número de pedido' });
